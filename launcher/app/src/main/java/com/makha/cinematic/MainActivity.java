@@ -396,8 +396,8 @@ public final class MainActivity extends Activity {
             return key==KeyEvent.KEYCODE_DPAD_UP;
         });}
         if(stacked){
-            LinearLayout page=vertical();int top=y+height+dp(16);
-            FrameLayout.LayoutParams glp=new FrameLayout.LayoutParams(width,Math.max(dp(80),screenHeight()-marginY-top),Gravity.TOP|Gravity.CENTER_HORIZONTAL);glp.topMargin=top;root.addView(page,glp);
+            LinearLayout page=vertical();int galleryTop=y+height+dp(16);
+            FrameLayout.LayoutParams glp=new FrameLayout.LayoutParams(width,Math.max(dp(80),screenHeight()-marginY-galleryTop),Gravity.TOP|Gravity.CENTER_HORIZONTAL);glp.topMargin=galleryTop;root.addView(page,glp);
             TextView galleryTitle=text("All Apps",19);page.addView(galleryTitle,new LinearLayout.LayoutParams(-1,dp(25)));
             populateApps(page,true);
         }
