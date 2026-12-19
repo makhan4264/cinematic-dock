@@ -28,6 +28,10 @@ public final class FocusTile extends View {
     private final RectF bounds=new RectF(),ring=new RectF();
     private String label;
     private Drawable icon;
+    private boolean wide;
+    private Drawable banner;
+    public FocusTile wide() {wide=true;return this;}
+    public void banner(Drawable value) {banner=value;reflectionDirty=true;redraw();}
     private final boolean compact;
     private float amount;
     private float pressAmount;
@@ -192,6 +196,13 @@ public final class FocusTile extends View {
             c.drawText(fitted.toString(),bounds.centerX(),bounds.centerY()-(textPaint.ascent()+textPaint.descent())/2,textPaint);
             if(navigation&&isSelected()) {paint.setColor(prefs.accent);c.drawRoundRect(bounds.centerX()-dp(13),bounds.bottom-dp(3),bounds.centerX()+dp(13),bounds.bottom-dp(1),dp(1),dp(1),paint);}
         } else {
+            if(wide&&banner!=null&&banner.getIntrinsicWidth()>0&&banner.getIntrinsicHeight()>0) {
+                float bw=bounds.width()-dp(10),bh=bounds.height()-dp(10);
+                float scale=Math.min(bw/banner.getIntrinsicWidth(),bh/banner.getIntrinsicHeight());
+                int ww=Math.round(banner.getIntrinsicWidth()*scale),hh=Math.round(banner.getIntrinsicHeight()*scale);
+                int bx=Math.round(bounds.centerX()-ww/2f),by=Math.round(bounds.centerY()-hh/2f);
+                banner.setBounds(bx,by,bx+ww,by+hh);banner.draw(c);return;
+            }
             int size=(int)Math.min(bounds.width()*0.46f,bounds.height()*0.48f);
             float iconY=bounds.top+bounds.height()*.39f;
             int x=(int)bounds.centerX()-size/2, y=(int)iconY-size/2;

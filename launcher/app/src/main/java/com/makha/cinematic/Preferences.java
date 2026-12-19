@@ -17,6 +17,7 @@ public final class Preferences {
     public int accent = Color.rgb(120,216,197), surface = Color.rgb(15,25,35), text = Color.WHITE;
     public boolean glow = true, clock = true, date = true, twentyFourHour = false;
     public boolean appColoredGlow = true;
+    public boolean stackedHome = true, chicagoWeather = true, adaptiveWallpaper = true;
     public boolean ambient=true;
     public int ambientMinutes=2,ambientDim=55;
     public int glowStrength = 40, glowSpread = 10, outline = 2, focusScale = 104, duration = 150;
@@ -62,6 +63,7 @@ public final class Preferences {
         accent=p.accent; surface=p.surface; text=p.text; glow=p.glow; appColoredGlow=p.appColoredGlow; clock=p.clock; date=p.date;
         twentyFourHour=p.twentyFourHour; glowStrength=p.glowStrength; glowSpread=p.glowSpread;
         outline=p.outline; focusScale=p.focusScale; duration=p.duration; continueWatching=false;
+        stackedHome=p.stackedHome;chicagoWeather=p.chicagoWeather;adaptiveWallpaper=p.adaptiveWallpaper;
         ambient=p.ambient;ambientMinutes=p.ambientMinutes;ambientDim=p.ambientDim;
     }
     public JSONObject toJson() {
@@ -78,7 +80,7 @@ public final class Preferences {
             j.put("focusScale",focusScale); j.put("duration",duration);
             j.put("favorites",new JSONArray(favorites)); j.put("hidden",new JSONArray(hidden)); j.put("categories",categories);j.put("labels",labels);
             j.put("gridOrder",new JSONArray(gridOrder));j.put("sections",sections);
-            j.put("continueWatching",false);
+            j.put("stackedHome",stackedHome);j.put("chicagoWeather",chicagoWeather);j.put("adaptiveWallpaper",adaptiveWallpaper);
             j.put("ambient",ambient);j.put("ambientMinutes",ambientMinutes);j.put("ambientDim",ambientDim);
         } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
         return j;
@@ -97,6 +99,7 @@ public final class Preferences {
         p.accent=j.optInt("accent",p.accent)|0xff000000; p.surface=j.optInt("surface",p.surface)|0xff000000; p.text=j.optInt("text",p.text)|0xff000000;
         p.glow=j.optBoolean("glow",true);p.appColoredGlow=j.optBoolean("appColoredGlow",true); p.clock=j.optBoolean("clock",true); p.date=j.optBoolean("date",true);
         p.twentyFourHour=j.optBoolean("twentyFourHour",false);
+        p.stackedHome=j.optBoolean("stackedHome",true);p.chicagoWeather=j.optBoolean("chicagoWeather",true);p.adaptiveWallpaper=j.optBoolean("adaptiveWallpaper",true);
         p.glowStrength=bounded(j,"glowStrength",p.glowStrength,0,100); p.glowSpread=bounded(j,"glowSpread",p.glowSpread,0,18);
         p.outline=bounded(j,"outline",p.outline,1,4); p.focusScale=bounded(j,"focusScale",p.focusScale,100,106);
         p.duration=bounded(j,"duration",p.duration,0,300);

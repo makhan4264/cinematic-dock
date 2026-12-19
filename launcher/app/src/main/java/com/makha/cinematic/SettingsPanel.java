@@ -108,13 +108,15 @@ final class SettingsPanel {
         bool("clock","Clock",prefs.clock,v->prefs.clock=v); bool("date","Date",prefs.date,v->prefs.date=v);
         bool("clock24","24-hour clock",prefs.twentyFourHour,v->prefs.twentyFourHour=v);
         range("columns","All Apps columns",prefs.gridColumns,4,7,1,v->prefs.gridColumns=v);
-        button("watching","Continue Watching · unavailable in V1",()->activity.dialog().setTitle("Continue Watching is disabled")
-            .setMessage("No supported integration is connected. The row stays hidden. This launcher does not read private app databases or fabricate watch history.").setPositiveButton("OK",null).show());
+        bool("stackedHome","Favorites + All Apps home",prefs.stackedHome,v->prefs.stackedHome=v);
+        bool("chicagoWeather","Chicago weather (internet)",prefs.chicagoWeather,v->prefs.chicagoWeather=v);
         button("reset","Reset appearance in draft",()->activity.dialog().setTitle("Reset appearance?")
             .setMessage("Restore appearance defaults in this draft. Favorites, categories and hidden apps are preserved. Apply is still required.")
             .setPositiveButton("Reset draft",(d,w)->{prefs.resetAppearance();activity.settingsRender();}).setNegativeButton("Cancel",null).show());
     }
     private void wallpaper() {
+        bool("adaptiveWallpaper","Adaptive bundled wallpaper",prefs.adaptiveWallpaper,v->prefs.adaptiveWallpaper=v);
+        note("Bundled image changes its tone by Chicago time and weather. Custom images are not tinted.");
         bool("ambient","Idle wallpaper",prefs.ambient,v->prefs.ambient=v);
         range("ambientMinutes","Idle after (minutes)",prefs.ambientMinutes,1,15,1,v->prefs.ambientMinutes=v);
         range("ambientDim","Idle wallpaper dimming (%)",prefs.ambientDim,20,90,5,v->prefs.ambientDim=v);
@@ -138,6 +140,7 @@ final class SettingsPanel {
         range("radius","Dock corner radius (dp)",prefs.dockRadius,0,48,2,v->prefs.dockRadius=v);
         range("opacity","Dock opacity (%)",prefs.dockOpacity,15,100,5,v->prefs.dockOpacity=v);
         range("offset","Vertical offset (dp)",prefs.dockOffset,-35,35,1,v->prefs.dockOffset=v);
+        note("In Favorites + All Apps mode, dock position is reserved for the gallery. Switch to the original dock layout for position controls.");
         note("The dock respects the TV safe area. When space is tight it shows fewer favorites; All Apps always remains available. Glass uses translucency, with no live blur.");
     }
     private void theme() {

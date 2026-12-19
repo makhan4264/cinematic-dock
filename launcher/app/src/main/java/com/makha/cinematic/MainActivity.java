@@ -77,7 +77,22 @@ public final class MainActivity extends Activity {
         enterAmbient();
     }
     private boolean preview=false,visible=false;
-    private TextView clockText,dateText;
+    private TextView clockText,dateText,weatherText;
+    private final ExecutorService weatherWorker=Executors.newSingleThreadExecutor();
+    private ChicagoWeather.Snapshot weather;
+    private long weatherAttempt=-1800000L;
+    private boolean weatherLoading;
+    private boolean stacked() {return prefs().stackedHome&&!arranging;}
+    private void refreshWeather() {
+        if(!visible||!saved.chicagoWeather||weatherLoading||android.os.SystemClock.elapsedRealtime()-weatherAttempt<1800000L)return;
+        weatherAttempt=android.os.SystemClock.elapsedRealtime();weatherLoading=true;
+        weatherWorker.execute(()->{ChicagoWeather.Snapshot result=ChicagoWeather.fetch();handler.post(()->{weatherLoading=false;if(isDestroyed())return;if(result!=null)weather=result;if(visible)updateAtmosphere();});});
+    }
+    private void updateAtmosphere() {
+        ChicagoWeather.Snapshot fresh=weather!=null&&System.currentTimeMillis()-weather.received<7200000L&&prefs().chicagoWeather?weather:null;
+        if(weatherText!=null){weatherText.setVisibility(prefs().chicagoWeather?View.VISIBLE:View.GONE);weatherText.setText(fresh==null?"Chicago · Weather unavailable":fresh.label());}
+        if(wallpaperView!=null)wallpaperView.atmosphere(ChicagoWeather.tint(fresh));
+    }
     private GridView grid;
     private View settingsButton,allAppsTile;
     private final List<View> dockTiles=new ArrayList<>();
@@ -86,7 +101,7 @@ public final class MainActivity extends Activity {
     private String settingsFocus="";
     private int settingsScroll;
     private final Runnable clockTick=new Runnable() {
-        @Override public void run() { updateClock(); if(visible) handler.postDelayed(this,60000-System.currentTimeMillis()%60000); }
+        @Override public void run() { updateClock(); updateAtmosphere(); refreshWeather(); if(visible) handler.postDelayed(this,60000-System.currentTimeMillis()%60000); }
     };
 
     @Override public void onCreate(Bundle state) {
@@ -113,7 +128,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); immersive(); }
     @Override protected void onDestroy() {
         dismissDialogs();
-        wallpaperGeneration++;worker.shutdownNow();handler.removeCallbacksAndMessages(null);icons.evictAll();iconColors.evictAll();cancelLayoutCallbacks();
+        wallpaperGeneration++;worker.shutdownNow();weatherWorker.shutdownNow();handler.removeCallbacksAndMessages(null);icons.evictAll();iconColors.evictAll();cancelLayoutCallbacks();
         if(wallpaperView!=null)wallpaperView.image(null);wallpaperBitmap=null;wallpaperGlass=null;dockGlass=null;
         if(root!=null)root.removeAllViews();dockTiles.clear();categoryTiles.clear();
         super.onDestroy();
@@ -176,13 +191,13 @@ public final class MainActivity extends Activity {
         root=new FrameLayout(this); root.setClipChildren(false); root.setBackgroundColor(Color.rgb(12,22,35));
         wallpaperView=new WallpaperView(this,prefs()); wallpaperView.image(wallpaperBitmap);
         root.addView(wallpaperView,new FrameLayout.LayoutParams(-1,-1)); setContentView(root);
-        clockText=null; dateText=null; grid=null; dockTiles.clear(); categoryTiles.clear();
+        clockText=null; dateText=null; weatherText=null; grid=null; dockTiles.clear(); categoryTiles.clear();
         loadWallpaper();
         if(preview) { buildHome(); previewBar(); }
         else if(screen.equals("apps")) buildApps();
         else if(screen.equals("settings")) buildSettings();
         else buildHome();
-        armAmbient();
+        updateAtmosphere();refreshWeather();armAmbient();
     }
     private void armAmbient() {
         handler.removeCallbacks(ambientTimeout);
@@ -316,6 +331,8 @@ public final class MainActivity extends Activity {
         dateText=text("",16);dateText.setAlpha(0.8f);clock.addView(clockText);clock.addView(dateText);
         FrameLayout.LayoutParams clp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START); clp.leftMargin=marginX; clp.topMargin=marginY;
         root.addView(clock,clp); updateClock();
+        weatherText=text("",15);weatherText.setGravity(Gravity.END);
+        FrameLayout.LayoutParams wlp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);wlp.rightMargin=marginX;wlp.topMargin=marginY+dp(47);root.addView(weatherText,wlp);updateAtmosphere();
         FocusTile customize=action("Customize",()->{if(arranging)commitArrangement();openSettings();}).inlineUtility();settingsButton=customize;
         FocusTile settings=action("Settings",()->{if(arranging){commitArrangement();render();}openSystemSettings();}).inlineUtility();
         Drawable gear=getDrawable(R.drawable.ic_settings).mutate();gear.setTint(p.text);settings.icon(gear);
@@ -324,8 +341,9 @@ public final class MainActivity extends Activity {
         utilities.addView(settings,new LinearLayout.LayoutParams(dp(126),dp(44)));
         FrameLayout.LayoutParams slp=new FrameLayout.LayoutParams(-2,dp(44),Gravity.TOP|Gravity.END);slp.rightMargin=marginX;slp.topMargin=marginY;
         root.addView(utilities,slp);
-        int width=screenWidth()*p.dockWidth/100;
-        int tileWidth=dp(100*p.dockSize/100f),tileHeight=dp(88*p.dockSize/100f);
+        boolean stacked=stacked();
+        int width=screenWidth()*(stacked?90:p.dockWidth)/100;
+        int tileWidth=stacked?Math.min(dp(180*p.dockSize/100f),(width-dp(30))/Math.min(6,p.visibleApps+1)-dp(p.dockSpacing)):dp(100*p.dockSize/100f),tileHeight=stacked?Math.min(dp(110*p.dockSize/100f),Math.round(tileWidth*9f/16)):dp(88*p.dockSize/100f);
         int spacing=dp(p.dockSpacing);
         int capacity=Math.max(0,(width-dp(30))/(tileWidth+spacing)-1);
         List<AppCatalog.Entry> favorites=favorites(); int count=Math.min(favorites.size(),Math.min(p.visibleApps,capacity));
@@ -335,8 +353,9 @@ public final class MainActivity extends Activity {
         dock.setElevation(dp(6)); dock.setClipToPadding(false);
         int height=tileHeight+dp(24);
         // Top dock clears the clock. Middle/bottom remain within the TV safe area.
-        int y=p.dockAnchor==0?Math.max(marginY+dp(105),screenHeight()/4):p.dockAnchor==1?(screenHeight()-height)/2:screenHeight()-marginY-height-dp(18);
+        int y=stacked?Math.max(marginY+dp(100),screenHeight()*40/100):p.dockAnchor==0?Math.max(marginY+dp(105),screenHeight()/4):p.dockAnchor==1?(screenHeight()-height)/2:screenHeight()-marginY-height-dp(18);
         y=Math.max(marginY,Math.min(screenHeight()-marginY-height,y+dp(p.dockOffset)));
+        if(stacked){y=Math.min(y,screenHeight()-marginY-height-dp(145));TextView title=text("Favorites",19);FrameLayout.LayoutParams titleLp=new FrameLayout.LayoutParams(width,dp(28),Gravity.TOP|Gravity.CENTER_HORIZONTAL);titleLp.topMargin=y-dp(30);root.addView(title,titleLp);}
         dockGlass=new GlassDockDrawable(p,getResources().getDisplayMetrics().density,screenWidth(),screenHeight(),(screenWidth()-width)/2,y,wallpaperGlass);
         dock.setBackground(dockGlass);
         DockReflectionView reflection=new DockReflectionView(this,dock,p);
@@ -346,6 +365,7 @@ public final class MainActivity extends Activity {
         List<String> ids=new ArrayList<>();
         for(int i=0;i<count;i++) {
             AppCatalog.Entry e=favorites.get(i+start); FocusTile tile=new FocusTile(this,p,AppCatalog.label(e,p),null,false); icon(tile,e);
+            if(stacked){tile.wide();worker.execute(()->{Drawable b=null;try{b=e.banner(getPackageManager());}catch(RuntimeException ignored){}final Drawable banner=b;handler.post(()->{if(tile.isAttachedToWindow())tile.banner(banner);});});}
             tile.arrangement(arranging,e.id.equals(movingId));
             tile.setOnClickListener(v->{if(arranging)selectArrangementApp(e.id);else launch(e);}); ids.add(e.id); dockTiles.add(tile);
             tile.setOnLongClickListener(v->{if(!arranging)showAppMenu(e,true);return true;});
@@ -363,7 +383,7 @@ public final class MainActivity extends Activity {
                 if(key==KeyEvent.KEYCODE_MENU){if(event.getRepeatCount()==0&&!arranging){if(index<count)showAppMenu(favorites.get(index+start),true);else beginHomeArrangement("");}return true;}
                 if(arranging&&index<count&&(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT)) {moveHomeSelection(id,key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1);return true;}
                 if(key==KeyEvent.KEYCODE_DPAD_UP) { settings.requestFocus(); return true; }
-                if(key==KeyEvent.KEYCODE_DPAD_DOWN) return true;
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN) {if(stacked&&!categoryTiles.isEmpty())categoryTiles.get(Math.max(0,Arrays.asList(AppArrangement.SECTIONS).indexOf(category))).requestFocus();return true;}
                 if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT) { int next=Math.max(0,Math.min(dockTiles.size()-1,index+(key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1))); dockTiles.get(next).requestFocus(); return true; }
                 return false;
             });
@@ -375,6 +395,12 @@ public final class MainActivity extends Activity {
             if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){top[Math.max(0,Math.min(1,at+(key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1)))].requestFocus();return true;}
             return key==KeyEvent.KEYCODE_DPAD_UP;
         });}
+        if(stacked){
+            LinearLayout page=vertical();int top=y+height+dp(16);
+            FrameLayout.LayoutParams glp=new FrameLayout.LayoutParams(width,Math.max(dp(80),screenHeight()-marginY-top),Gravity.TOP|Gravity.CENTER_HORIZONTAL);glp.topMargin=top;root.addView(page,glp);
+            TextView galleryTitle=text("All Apps",19);page.addView(galleryTitle,new LinearLayout.LayoutParams(-1,dp(25)));
+            populateApps(page,true);
+        }
         int selected=ids.indexOf(homeFocus); View initial=dockTiles.get(selected<0?0:selected); initial.requestFocus();afterLayout(initial::requestFocus);
     }
     private void updateClock() {
@@ -405,16 +431,19 @@ public final class MainActivity extends Activity {
     }
     private void buildApps() {
         LinearLayout page=sheet(arranging?"All Apps · Arrange":"All Apps",145);
+        populateApps(page,false);
+    }
+    private void populateApps(LinearLayout page,boolean embedded) {
         LinearLayout categories=horizontal();
         page.addView(categories,new LinearLayout.LayoutParams(-1,dp(48)));
         for(String c:AppArrangement.SECTIONS) {
             final int categoryIndex=categoryTiles.size();
-            FocusTile tile=action(c,()->{if(!movingId.isEmpty())return;category=c;render();}).navigation(c.equals(category));
+            FocusTile tile=action(c,()->{if(!movingId.isEmpty())return;category=c;render();if(embedded&&!categoryTiles.isEmpty())afterLayout(()->categoryTiles.get(Math.max(0,Arrays.asList(AppArrangement.SECTIONS).indexOf(category))).requestFocus());}).navigation(c.equals(category));
             categories.addView(tile,new LinearLayout.LayoutParams(dp(c.equals(AppArrangement.APPS)?100:170),dp(44))); categoryTiles.add(tile);
             tile.setOnKeyListener((v,key,event)->{
                 if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
                 if(key==KeyEvent.KEYCODE_DPAD_DOWN) {if(grid!=null&&grid.getCount()>0)focusGrid(gridFocus.getOrDefault(category,0));return true;}
-                if(key==KeyEvent.KEYCODE_DPAD_UP)return true;
+                if(key==KeyEvent.KEYCODE_DPAD_UP){if(embedded&&!dockTiles.isEmpty())dockTiles.get(0).requestFocus();return true;}
                 if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT) {
                     int next=Math.max(0,Math.min(categoryTiles.size()-1,categoryIndex+(key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1)));
                     categoryTiles.get(next).requestFocus();return true;
@@ -422,19 +451,16 @@ public final class MainActivity extends Activity {
                 return false;
             });
         }
-        // Integration infrastructure exists, but no adapter is enabled. Empty means zero layout height.
-        View watching=new ContinueWatchingRow(this,prefs(),ContinueWatching.items());
-        page.addView(watching,new LinearLayout.LayoutParams(-1,-2));
         List<AppCatalog.Entry> entries=filteredApps();
         if(entries.isEmpty()) {
             TextView empty=text(apps.isEmpty()?"Discovering installed apps…":"No apps here. Hidden apps are available in Customize.",20);
             empty.setPadding(dp(16),dp(32),dp(16),dp(20)); page.addView(empty);
             View initial=categoryTiles.get(Math.max(0,Arrays.asList(AppArrangement.SECTIONS).indexOf(category)));
-            initial.requestFocus();afterLayout(initial::requestFocus);return;
+            if(!embedded){initial.requestFocus();afterLayout(initial::requestFocus);}return;
         }
         int available=screenHeight()*90/100-dp(16+48+48+20);
         int rows=Math.max(2,(available+dp(12))/dp(110));
-        final int cellHeight=Math.max(dp(86),(available-dp(12)*(rows-1))/rows);
+        final int cellHeight=embedded?dp(88):Math.max(dp(86),(available-dp(12)*(rows-1))/rows);
         grid=new GridView(this); grid.setNumColumns(prefs().gridColumns); grid.setVerticalSpacing(dp(12)); grid.setHorizontalSpacing(dp(12));
         // Focus belongs to a visible tile, never to the grid's transparent selector.
         grid.setFocusable(false);grid.setFocusableInTouchMode(false);
@@ -475,7 +501,7 @@ public final class MainActivity extends Activity {
         page.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
         int restore=Math.min(entries.size()-1,gridFocus.getOrDefault(category,0));
         for(int i=0;i<entries.size();i++) if(entries.get(i).id.equals(gridAppFocus.get(category))) {restore=i;break;}
-        final int position=restore;grid.setSelection(position);afterLayout(()->focusGrid(position));
+        final int position=restore;grid.setSelection(position);if(!embedded)afterLayout(()->focusGrid(position));
     }
     private void focusGrid(int index) {
         if(grid==null||grid.getCount()==0) return;
@@ -500,7 +526,7 @@ public final class MainActivity extends Activity {
         List<String> titles=new ArrayList<>();List<Runnable> actions=new ArrayList<>();
         if(!fromHome) {
             titles.add("Move in grid");actions.add(()->{
-                draft=arrangementCopy();arranging=true;movingId=app.id;gridAppFocus.put(category,app.id);render();
+                draft=arrangementCopy();arranging=true;movingId=app.id;screen="apps";gridAppFocus.put(category,app.id);render();
             });
             titles.add("Move to front of "+category);actions.add(()->{
                 Preferences p=arrangementCopy();List<String> order=AppArrangement.ids(AppArrangement.entries(apps,p,category));

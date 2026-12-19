@@ -28,6 +28,7 @@ public final class AppCatalog {
             category=classify(ri.activityInfo.applicationInfo,label);
         }
         public Drawable icon(PackageManager pm) { return info.loadIcon(pm); }
+        public Drawable banner(PackageManager pm) { return info.activityInfo.loadBanner(pm); }
         public Intent intent() { return new Intent(Intent.ACTION_MAIN).addCategory(launchCategory).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED); }
     }
     public static List<Entry> discover(Context c) {

@@ -14,6 +14,8 @@ public final class WallpaperView extends View {
     private final RectF destination=new RectF();
     private Bitmap bitmap;
     private Preferences prefs;
+    private int atmosphere;
+    public void atmosphere(int color) {if(atmosphere!=color){atmosphere=color;invalidate();}}
     public WallpaperView(Context context,Preferences p) { super(context); prefs=p; setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
     public void update(Preferences p) { prefs=p; invalidate(); }
     public void image(Bitmap b) { bitmap=b; invalidate(); }
@@ -26,6 +28,7 @@ public final class WallpaperView extends View {
             float x=(getWidth()-w)*prefs.focalX/100f, y=(getHeight()-h)*prefs.focalY/100f;
             destination.set(x,y,x+w,y+h); paint.setColor(Color.WHITE); c.drawBitmap(bitmap,null,destination,paint);
         }
+        if(prefs.adaptiveWallpaper&&prefs.wallpaper.isEmpty()) c.drawColor(atmosphere);
         c.drawColor(Color.argb(prefs.dim*255/100,0,0,0));
     }
 }
