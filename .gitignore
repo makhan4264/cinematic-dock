@@ -1,0 +1,38 @@
+.tools/
+.downloads/
+build-logs/
+
+# Device records, screenshots, private configuration and local release artifacts.
+/diagnostics/
+/design/
+/dist/
+/WhatsApp*
+/.codex/
+/.agents/
+/.aws/
+
+# Workspace-specific reports reference the private diagnostics above.
+/launcher/README.md
+/launcher/VALIDATION.md
+
+# Android / Gradle generated files and machine-specific SDK paths.
+**/build/
+**/.gradle/
+**/.idea/
+**/local.properties
+*.iml
+*.apk
+*.aab
+*.class
+
+# Keep credentials and signing material outside source control.
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+Thumbs.db
+.DS_Store

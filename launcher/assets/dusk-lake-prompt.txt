@@ -1,0 +1,3 @@
+Built-in imagegen edit; reference: design/mockups/cinematic-dock-home-v1.png.
+
+Use case: precise-object-edit. Asset: production wallpaper for a native TV launcher, wide 16:9 landscape. Edit target is the supplied approved mockup. Remove ALL user interface: clock/date upper left, wifi/settings upper right, entire floating dock and all app icons/labels at bottom, bottom hint. Seamlessly reconstruct the mountain lake photograph behind those elements. Preserve the alpine mountain shapes, cinematic blue-hour lighting, peach sunset horizon, forest, lake reflection, composition and photographic detail. Output only the clean scenic wallpaper with absolutely no text, logos, icons, panels, buttons or UI. Save a local image file for the app asset.
